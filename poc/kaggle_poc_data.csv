@@ -1,0 +1,4 @@
+SKU,Product,Sales,Stock,ReorderPoint,LeadTimeDays,UnitCost
+SKU-001,Beauty (aggregated),14.8,24,18,7,183.02
+SKU-002,Clothing (aggregated),17.1,86,29,10,173.57
+SKU-003,Electronics (aggregated),16.0,48,38,14,181.9

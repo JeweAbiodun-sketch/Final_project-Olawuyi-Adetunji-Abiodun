@@ -1,0 +1,40 @@
+# Environment
+.env
+*.env
+
+# Python virtual environment
+.venv/
+venv/
+env/
+
+# Node modules
+node_modules/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Logs
+*.log
+jupyter_err.txt
+jupyter_out.txt
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+
+# Claude Code
+.claude/
+
+# Distribution
+dist/
+build/
+*.egg-info/

@@ -1,0 +1,15 @@
+# Core data science packages
+pandas>=1.5
+numpy>=1.24
+scikit-learn>=1.2
+matplotlib>=3.6
+seaborn>=0.12
+jupyterlab>=4.0
+openpyxl>=3.1
+xgboost>=1.7
+statsmodels>=0.14
+
+# Optional forecasting packages (may require additional system deps)
+# Uncomment to install via pip
+# prophet>=1.1
+# pmdarima>=2.2

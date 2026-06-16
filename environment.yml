@@ -1,0 +1,18 @@
+name: cleo_forecasting
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pandas>=1.5
+  - numpy>=1.24
+  - scikit-learn>=1.2
+  - matplotlib
+  - seaborn
+  - jupyterlab
+  - openpyxl
+  - xgboost
+  - statsmodels
+  - pip
+  - pip:
+    - prophet>=1.1
+    - pmdarima>=2.2

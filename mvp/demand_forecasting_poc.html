@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cleo AI — Demand Forecasting POC</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root {
+    --brand: #1D9E75;
+    --brand-light: #E1F5EE;
+    --brand-dark: #085041;
+    --danger: #E24B4A;
+    --danger-light: #FCEBEB;
+    --warning: #BA7517;
+    --warning-light: #FAEEDA;
+    --success: #639922;
+    --success-light: #EAF3DE;
+    --gray-50: #F1EFE8;
+    --gray-200: #B4B2A9;
+    --gray-600: #5F5E5A;
+    --gray-900: #2C2C2A;
+    --text: #2C2C2A;
+    --text-muted: #5F5E5A;
+    --border: rgba(0,0,0,0.12);
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f7f6f2;
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    background: white;
+    border-bottom: 0.5px solid var(--border);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--brand-dark);
+  }
+  .logo-dot {
+    width: 28px; height: 28px;
+    background: var(--brand);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .logo-dot svg { width: 16px; height: 16px; fill: white; }
+  .badge-poc {
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--warning-light);
+    color: var(--warning);
+    padding: 3px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.04em;
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+  /* Upload zone */
+  .upload-card {
+    background: white;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 2.5rem 2rem;
+    text-align: center;
+    margin-bottom: 1.5rem;
+  }
+  .upload-zone {
+    border: 1.5px dashed var(--gray-200);
+    border-radius: var(--radius);
+    padding: 2rem;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    position: relative;
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--brand);
+    background: var(--brand-light);
+  }
+  .upload-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .upload-icon {
+    width: 48px; height: 48px;
+    background: var(--brand-light);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 1rem;
+  }
+  .upload-icon svg { width: 24px; height: 24px; stroke: var(--brand); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .upload-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .upload-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 1rem; }
+  .upload-btn {
+    display: inline-block;
+    background: var(--brand);
+    color: white;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 20px;
+    border-radius: var(--radius-sm);
+    border: none;
+    cursor: pointer;
+  }
+  .file-info {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    background: var(--brand-light);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    margin-top: 1rem;
+    font-size: 13px;
+    color: var(--brand-dark);
+    font-weight: 500;
+  }
+  .file-info.show { display: flex; }
+  .file-info svg { width: 16px; height: 16px; stroke: var(--brand); fill: none; stroke-width: 2; flex-shrink: 0; }
+
+  /* Config bar */
+  .config-bar {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+  }
+  .config-field { display: flex; flex-direction: column; gap: 5px; }
+  .config-field label { font-size: 12px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.04em; }
+  .config-field select, .config-field input {
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    font-size: 13px;
+    background: white;
+    color: var(--text);
+    outline: none;
+  }
+  .config-field select:focus, .config-field input:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 2px rgba(29,158,117,0.15);
+  }
+  .run-btn {
+    background: var(--brand);
+    color: white;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 9px 24px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+  .run-btn:hover { background: var(--brand-dark); }
+  .run-btn:disabled { background: var(--gray-200); cursor: not-allowed; }
+  .run-btn svg { width: 16px; height: 16px; fill: white; }
+
+  /* Status bar */
+  .status-bar {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    background: white;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 16px;
+    margin-bottom: 1.5rem;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  .status-bar.show { display: flex; }
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid var(--brand-light);
+    border-top-color: var(--brand);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Results */
+  #results { display: none; }
+  #results.show { display: block; }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    margin-top: 2rem;
+  }
+  .section-label:first-child { margin-top: 0; }
+
+  /* Summary metrics */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px;
+    margin-bottom: 1.5rem;
+  }
+  .metric-card {
+    background: white;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+  }
+  .metric-label { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+  .metric-value { font-size: 22px; font-weight: 600; }
+  .metric-card.danger .metric-value { color: var(--danger); }
+  .metric-card.warning .metric-value { color: var(--warning); }
+  .metric-card.success .metric-value { color: var(--success); }
+
+  /* Alert cards */
+  .alert-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 1.5rem; }
+  .alert-card {
+    background: white;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .alert-pill {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 4px 10px;
+    border-radius: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .alert-pill.stockout { background: var(--danger-light); color: var(--danger); }
+  .alert-pill.overstock { background: var(--warning-light); color: var(--warning); }
+  .alert-pill svg { width: 12px; height: 12px; fill: currentColor; }
+  .alert-body { flex: 1; }
+  .alert-sku { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+  .alert-detail { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+  .alert-action {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--brand-dark);
+    background: var(--brand-light);
+    padding: 4px 10px;
+    border-radius: 4px;
+    margin-top: 8px;
+    display: inline-block;
+  }
+
+  /* PO draft */
+  .po-card {
+    background: white;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+  .po-header {
+    padding: 1rem 1.25rem;
+    border-bottom: 0.5px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .po-header-left { }
+  .po-title { font-size: 14px; font-weight: 600; }
+  .po-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .po-ref { font-size: 12px; color: var(--text-muted); font-family: monospace; }
+  .po-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .po-table th {
+    text-align: left;
+    padding: 9px 16px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    background: var(--gray-50);
+    border-bottom: 0.5px solid var(--border);
+  }
+  .po-table td { padding: 10px 16px; border-bottom: 0.5px solid var(--border); vertical-align: middle; }
+  .po-table tr:last-child td { border-bottom: none; }
+  .po-table .sku-name { font-weight: 500; }
+  .po-table .sku-id { font-size: 11px; color: var(--text-muted); font-family: monospace; }
+  .urgency-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+  .urgency-high { background: var(--danger-light); color: var(--danger); }
+  .urgency-medium { background: var(--warning-light); color: var(--warning); }
+  .po-footer {
+    padding: 12px 16px;
+    border-top: 0.5px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .po-footer-note { font-size: 12px; color: var(--text-muted); }
+  .approve-btn {
+    background: var(--brand);
+    color: white;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 8px 18px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .override-btn {
+    background: transparent;
+    color: var(--text-muted);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    margin-right: 8px;
+  }
+
+  /* Reasoning panel */
+  .reasoning-card {
+    background: white;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text-muted);
+    white-space: pre-wrap;
+  }
+  .reasoning-card strong { color: var(--text); font-weight: 600; }
+
+  /* Human-in-loop bar */
+  .human-bar {
+    background: var(--brand-light);
+    border: 0.5px solid rgba(29,158,117,0.25);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 2rem;
+  }
+  .human-bar svg { width: 20px; height: 20px; stroke: var(--brand); fill: none; stroke-width: 1.5; flex-shrink: 0; }
+  .human-bar-text { font-size: 13px; color: var(--brand-dark); line-height: 1.5; }
+  .human-bar-text strong { font-weight: 600; }
+
+  /* Approval confirmation banner */
+  .confirm-banner {
+    background: var(--success-light);
+    border: 0.5px solid rgba(99,153,34,0.3);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    margin-bottom: 1rem;
+  }
+  .confirm-icon {
+    width: 40px; height: 40px;
+    background: white;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    border: 1.5px solid rgba(99,153,34,0.3);
+  }
+  .confirm-title { font-size: 14px; font-weight: 600; color: var(--success); margin-bottom: 4px; }
+  .confirm-detail { font-size: 13px; color: var(--text); line-height: 1.6; }
+  .confirm-detail code { font-family: monospace; font-size: 12px; background: white; padding: 1px 6px; border-radius: 3px; border: 0.5px solid var(--border); }
+  .confirm-download-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 10px;
+    background: var(--success);
+    color: white;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .confirm-download-btn svg { width: 14px; height: 14px; stroke: white; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Approval modal */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.45);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1000; padding: 1rem;
+  }
+  .modal-card {
+    background: white;
+    border-radius: var(--radius);
+    width: 100%; max-width: 860px;
+    max-height: 88vh;
+    display: flex; flex-direction: column;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.22);
+  }
+  .modal-header {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 0.5px solid var(--border);
+    display: flex; justify-content: space-between; align-items: flex-start;
+  }
+  .modal-title { font-size: 16px; font-weight: 600; }
+  .modal-sub { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+  .modal-close {
+    background: none; border: none; cursor: pointer;
+    color: var(--text-muted); padding: 2px; line-height: 1;
+  }
+  .modal-close svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+  .modal-body { overflow-y: auto; flex: 1; }
+  .modal-footer {
+    padding: 1rem 1.5rem;
+    border-top: 0.5px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 10px;
+  }
+  .modal-total { font-size: 14px; color: var(--text-muted); }
+  .modal-total strong { color: var(--text); }
+  .confirm-pdf-btn {
+    background: var(--brand); color: white; border: none;
+    border-radius: var(--radius-sm); padding: 9px 20px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .confirm-pdf-btn svg { width: 15px; height: 15px; stroke: white; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .confirm-pdf-btn:hover { background: var(--brand-dark); }
+
+  /* Folder load button */
+  .folder-btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    margin-top: 12px;
+    background: var(--brand-dark); color: white;
+    border: none; border-radius: var(--radius-sm);
+    padding: 9px 18px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: background 0.15s;
+  }
+  .folder-btn:hover { background: #063a30; }
+  .folder-btn svg { width: 15px; height: 15px; stroke: white; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .charts-badge {
+    display: none; align-items: center; gap: 8px;
+    background: var(--warning-light); color: var(--warning);
+    border-radius: var(--radius-sm); padding: 8px 14px;
+    font-size: 12px; font-weight: 600; margin-top: 10px;
+  }
+  .charts-badge.show { display: flex; }
+  .charts-badge svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+  .clear-folder-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--danger); color: white; border: none;
+    border-radius: var(--radius-sm); padding: 7px 14px;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .clear-folder-btn:disabled { background: var(--success); cursor: default; }
+  .clear-folder-btn svg { width: 13px; height: 13px; stroke: white; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Demo data link */
+  .demo-link { font-size: 13px; color: var(--brand); cursor: pointer; text-decoration: underline; margin-top: 8px; display: inline-block; }
+
+  @media (max-width: 600px) {
+    .config-bar { flex-direction: column; align-items: stretch; }
+    .run-btn { justify-content: center; }
+    .po-table th:nth-child(3), .po-table td:nth-child(3),
+    .po-table th:nth-child(5), .po-table td:nth-child(5) { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <div class="logo-dot">
+      <svg viewBox="0 0 16 16"><path d="M2 12 L8 4 L14 12 Z" fill="white" opacity="0.9"/></svg>
+    </div>
+    Cleo AI — Demand Forecasting
+  </div>
+  <span class="badge-poc">POC</span>
+</header>
+
+<main>
+  <!-- Upload -->
+  <div class="upload-card">
+    <div class="upload-zone" id="dropZone">
+      <input type="file" id="csvFile" accept=".csv" />
+      <div class="upload-icon">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <div class="upload-title">Upload your sales data</div>
+      <div class="upload-sub">Notebook PO output (po_number, sku, category, order_qty, unit_price, order_value…) or legacy sales CSV</div>
+      <button class="upload-btn" onclick="document.getElementById('csvFile').click()">Choose file</button>
+    </div>
+    <div class="file-info" id="fileInfo">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <span id="fileName"></span>
+    </div>
+    <div class="charts-badge" id="chartsBadge">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      <span id="chartsCount"></span>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:4px">
+      <button class="folder-btn" onclick="loadFromOutputFolder()">
+        <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        Load output folder
+      </button>
+      <a class="demo-link" id="loadDemo">Load demo data instead →</a>
+    </div>
+  </div>
+
+  <!-- Config -->
+  <div class="config-bar">
+    <div class="config-field">
+      <label>Forecast window</label>
+      <select id="forecastWindow">
+        <option value="4">4 weeks</option>
+        <option value="8" selected>8 weeks</option>
+        <option value="12">12 weeks</option>
+      </select>
+    </div>
+    <div class="config-field">
+      <label>Safety stock buffer</label>
+      <select id="safetyBuffer">
+        <option value="10">10%</option>
+        <option value="20" selected>20%</option>
+        <option value="30">30%</option>
+      </select>
+    </div>
+    <div class="config-field">
+      <label>Buyer name</label>
+      <input type="text" id="buyerName" value="Sarah Chen" style="width:140px" />
+    </div>
+    <button class="run-btn" id="runBtn" disabled onclick="runAnalysis()">
+      <svg id="runIcon" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3" fill="white"/></svg>
+      <span id="runLabel">Run AI analysis</span>
+    </button>
+  </div>
+
+  <!-- Status -->
+  <div class="status-bar" id="statusBar">
+    <div class="spinner"></div>
+    <span id="statusText">Analysing sales data…</span>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+    <div class="section-label">Summary</div>
+    <div class="metrics-grid" id="metricsGrid"></div>
+
+    <div class="section-label">Alerts</div>
+    <div class="alert-list" id="alertList"></div>
+
+    <div class="section-label">AI reasoning</div>
+    <div class="reasoning-card" id="reasoningCard"></div>
+
+    <div class="section-label">Draft purchase order</div>
+    <div class="po-card" id="poCard"></div>
+
+    <div class="human-bar">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+      <div class="human-bar-text">
+        <strong>Human in the loop.</strong> All recommendations require buyer review before any purchase order is submitted. Sarah can override, approve, or escalate any item.
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Approval validation modal -->
+<div id="approvalModal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeModal()">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">Review &amp; Confirm Approval</div>
+        <div class="modal-sub" id="modalSub"></div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <table class="po-table" style="font-size:12px">
+        <thead>
+          <tr>
+            <th>SKU / PO #</th>
+            <th>Category</th>
+            <th style="text-align:right">Order Qty</th>
+            <th style="text-align:right">Unit Price</th>
+            <th style="text-align:right">Order Value</th>
+            <th style="text-align:center">Lead Days</th>
+            <th>Required By</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="previewTableBody"></tbody>
+      </table>
+    </div>
+    <div class="modal-footer">
+      <div class="modal-total">Total: <strong id="modalTotal"></strong> across <strong id="modalCount"></strong> approved lines</div>
+      <div style="display:flex;gap:8px">
+        <button class="override-btn" onclick="closeModal()">Cancel</button>
+        <button class="confirm-pdf-btn" onclick="confirmAndDownloadPDF()">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+          Confirm &amp; Download PDF
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEMO_CSV = `po_number,po_date,required_by,store_id,sku,category,order_qty,unit_price,order_value,lead_days,status_flag,buyer_notes,ai_recommended,buyer_approved
+PO-DEMO-0001,2026-06-15,2026-07-03,STORE-01,CLO-JEANS-BLK,Clothing,100,76.77,7677.0,7,STOCKOUT RISK,URGENT — expedite if possible,Y,
+PO-DEMO-0002,2026-06-15,2026-07-03,STORE-01,ELC-HEADPHONE,Electronics,60,92.93,5575.8,21,STOCKOUT RISK,URGENT — expedite if possible,Y,
+PO-DEMO-0003,2026-06-15,2026-07-03,STORE-01,ELC-POWERBANK,Electronics,50,93.7,4685.0,28,STOCKOUT RISK,URGENT — expedite if possible,Y,
+PO-DEMO-0004,2026-06-15,2026-07-03,STORE-01,CLO-TSHIRT-WHT,Clothing,50,67.09,3354.5,28,STOCKOUT RISK,URGENT — expedite if possible,Y,
+PO-DEMO-0005,2026-06-15,2026-07-03,STORE-01,ELC-SPEAKER-BT,Electronics,60,63.95,3837.0,14,STOCKOUT RISK,URGENT — expedite if possible,Y,
+PO-DEMO-0006,2026-06-15,2026-07-03,STORE-01,CLO-JACKET-GRY,Clothing,60,48.24,2894.4,14,STOCKOUT RISK,URGENT — expedite if possible,Y,
+PO-DEMO-0007,2026-06-15,2026-07-03,STORE-01,HMW-THROW-GRY,Homeware,50,44.63,2231.5,7,STOCKOUT RISK,URGENT — expedite if possible,Y,
+PO-DEMO-0008,2026-06-15,2026-07-03,STORE-01,BTY-FOUNDATION,Beauty,50,44.75,2237.5,21,STOCKOUT RISK,URGENT — expedite if possible,Y,`;
+
+let parsedData = null;
+let dataFormat = 'legacy'; // 'po', 'inventory', or 'legacy'
+let outputDirHandle = null;
+let chartImages = []; // [{name, dataUrl}] — PNG charts from output folder
+
+function getField(row, ...names) {
+  for (const name of names) {
+    if (row[name] !== undefined && row[name] !== null && row[name] !== '') return row[name];
+  }
+  return undefined;
+}
+
+function detectFormat(data) {
+  if (!data || !data[0]) return 'legacy';
+  const row = data[0];
+  if (Object.prototype.hasOwnProperty.call(row, 'po_number')) return 'po';
+  if (
+    Object.prototype.hasOwnProperty.call(row, 'current_stock') ||
+    Object.prototype.hasOwnProperty.call(row, 'weekly_forecast') ||
+    Object.prototype.hasOwnProperty.call(row, 'reorder_point') ||
+    Object.prototype.hasOwnProperty.call(row, 'days_to_stockout')
+  ) {
+    return 'inventory';
+  }
+  return 'legacy';
+}
+
+function canonicalizeRow(row) {
+  const fmt = detectFormat([row]);
+
+  if (fmt === 'po') return row;
+
+  if (fmt === 'inventory') {
+    const sku = getField(row, 'SKU', 'sku');
+    const category = getField(row, 'Product', 'product', 'category') || '';
+    return {
+      SKU: sku,
+      Product: getField(row, 'Product', 'product') || (sku ? `${sku} (${category})` : category),
+      Sales: getField(row, 'Sales', 'sales', 'weekly_forecast'),
+      Stock: getField(row, 'Stock', 'stock', 'current_stock'),
+      ReorderPoint: getField(row, 'ReorderPoint', 'reorder_point'),
+      LeadTimeDays: getField(row, 'LeadTimeDays', 'lead_time_days', 'lead_days'),
+      UnitCost: getField(row, 'UnitCost', 'unit_cost', 'unit_price'),
+      ModelStatus: getField(row, 'ModelStatus', 'status'),
+      DaysToStockout: getField(row, 'DaysToStockout', 'days_to_stockout'),
+      SuggestedOrderQty: getField(row, 'SuggestedOrderQty', 'order_qty'),
+    };
+  }
+
+  return {
+    SKU: getField(row, 'SKU', 'sku'),
+    Product: getField(row, 'Product', 'product'),
+    Sales: getField(row, 'Sales', 'sales'),
+    Stock: getField(row, 'Stock', 'stock'),
+    ReorderPoint: getField(row, 'ReorderPoint', 'reorderpoint', 'reorder_point'),
+    LeadTimeDays: getField(row, 'LeadTimeDays', 'leadtimedays', 'lead_time_days'),
+    UnitCost: getField(row, 'UnitCost', 'unitcost', 'unit_cost'),
+    ModelStatus: getField(row, 'ModelStatus', 'modelstatus'),
+    DaysToStockout: getField(row, 'DaysToStockout', 'daystostockout'),
+    SuggestedOrderQty: getField(row, 'SuggestedOrderQty', 'suggestedorderqty'),
+  };
+}
+
+function parseAIJson(raw) {
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  if (start === -1 || end === -1) throw new Error('No JSON returned from AI');
+
+  const jsonText = raw.slice(start, end + 1);
+  try {
+    return JSON.parse(jsonText);
+  } catch (firstErr) {
+    const repaired = jsonText.replace(/,\s*([}\]])/g, '$1');
+    if (repaired === jsonText) throw firstErr;
+    return JSON.parse(repaired);
+  }
+}
+
+function updateButtonForFormat(fmt) {
+  const icon = document.getElementById('runIcon');
+  const label = document.getElementById('runLabel');
+  if (fmt === 'po') {
+    icon.innerHTML = '<path d="M9 12l2 2 4-4" stroke="white" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="10" stroke="white" stroke-width="1.8" fill="none"/>';
+    label.textContent = 'Review Purchase Order';
+  } else {
+    icon.innerHTML = '<polygon points="5 3 19 12 5 21 5 3" fill="white"/>';
+    label.textContent = 'Run AI analysis';
+  }
+}
+
+function onDataLoaded(data, label) {
+  parsedData = data;
+  dataFormat = detectFormat(data);
+  document.getElementById('fileName').textContent = label;
+  document.getElementById('fileInfo').classList.add('show');
+  document.getElementById('runBtn').disabled = false;
+  updateButtonForFormat(dataFormat);
+}
+
+async function loadFromOutputFolder() {
+  if (!('showDirectoryPicker' in window)) {
+    alert('Your browser does not support the File System Access API.\nPlease use Chrome or Edge and try again.');
+    return;
+  }
+  try {
+    const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    outputDirHandle = dirHandle;
+
+    const csvEntries = [];
+    const pngEntries = [];
+    for await (const [name, handle] of dirHandle.entries()) {
+      if (handle.kind !== 'file') continue;
+      if (name.toLowerCase().endsWith('.csv')) csvEntries.push({ name, handle });
+      if (name.toLowerCase().endsWith('.png')) pngEntries.push({ name, handle });
+    }
+
+    if (csvEntries.length === 0) {
+      alert('No CSV file found in the selected folder.');
+      return;
+    }
+
+    // Prefer the inventory snapshot when both files exist, otherwise use the latest CSV.
+    csvEntries.sort((a, b) => b.name.localeCompare(a.name));
+    const preferred = csvEntries.find(entry => entry.name.toUpperCase().startsWith('INVENTORY_')) || csvEntries[0];
+    const csvFile = await preferred.handle.getFile();
+    Papa.parse(csvFile, {
+      header: true, skipEmptyLines: true,
+      complete: res => {
+        const fmt = detectFormat(res.data);
+        const unit = fmt === 'po' ? 'PO lines' : 'SKUs';
+        onDataLoaded(res.data, `${csvFile.name} — ${res.data.length} ${unit} loaded · PO format detected ✓`);
+      }
+    });
+
+    // Load PNGs sorted by name
+    pngEntries.sort((a, b) => a.name.localeCompare(b.name));
+    chartImages = [];
+    for (const { name, handle } of pngEntries) {
+      const file = await handle.getFile();
+      const dataUrl = await fileToDataUrl(file);
+      chartImages.push({ name, dataUrl });
+    }
+
+    if (chartImages.length > 0) {
+      document.getElementById('chartsCount').textContent =
+        `${chartImages.length} chart image${chartImages.length !== 1 ? 's' : ''} loaded — will be included in weekly briefing PDF`;
+      document.getElementById('chartsBadge').classList.add('show');
+    }
+  } catch (err) {
+    if (err.name !== 'AbortError') alert('Could not load folder: ' + err.message);
+  }
+}
+
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => resolve(e.target.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+document.getElementById('loadDemo').onclick = () => {
+  const data = Papa.parse(DEMO_CSV, { header: true, skipEmptyLines: true }).data;
+  onDataLoaded(data, `demo_po.csv — ${data.length} PO lines loaded · PO format detected ✓`);
+};
+
+document.getElementById('csvFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  Papa.parse(file, {
+    header: true, skipEmptyLines: true,
+    complete: res => {
+      const fmt = detectFormat(res.data);
+      const suffix = fmt === 'po' ? ' · PO format detected ✓' : fmt === 'inventory' ? ' · inventory format detected ✓' : '';
+      const unit = fmt === 'po' ? 'PO lines' : fmt === 'inventory' ? 'inventory rows' : 'SKUs';
+      onDataLoaded(res.data, `${file.name} — ${res.data.length} ${unit} loaded${suffix}`);
+    }
+  });
+});
+
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.name.endsWith('.csv')) {
+    Papa.parse(file, {
+      header: true, skipEmptyLines: true,
+      complete: res => {
+        const fmt = detectFormat(res.data);
+        const suffix = fmt === 'po' ? ' · PO format detected ✓' : fmt === 'inventory' ? ' · inventory format detected ✓' : '';
+        const unit = fmt === 'po' ? 'PO lines' : fmt === 'inventory' ? 'inventory rows' : 'SKUs';
+        onDataLoaded(res.data, `${file.name} — ${res.data.length} ${unit} loaded${suffix}`);
+      }
+    });
+  }
+});
+
+function setStatus(text) {
+  document.getElementById('statusText').textContent = text;
+  document.getElementById('statusBar').classList.add('show');
+}
+
+async function runAnalysis() {
+  if (!parsedData) return;
+  document.getElementById('results').classList.remove('show');
+  document.getElementById('runBtn').disabled = true;
+
+  if (dataFormat === 'po') {
+    renderPOData(parsedData);
+    return;
+  }
+
+  // ── Legacy sales CSV → AI analysis ──────────────────────────────────────
+  setStatus(dataFormat === 'inventory' ? 'Analysing inventory snapshot...' : 'Analysing sales data...');
+
+  const weeks = parseInt(document.getElementById('forecastWindow').value);
+  const buffer = parseInt(document.getElementById('safetyBuffer').value) / 100;
+  const buyer = document.getElementById('buyerName').value || 'the buyer';
+  const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const poRef = 'PO-' + Math.floor(Math.random() * 90000 + 10000);
+
+  console.log('CSV columns received:', parsedData[0] ? Object.keys(parsedData[0]) : 'NO DATA');
+
+  const cleanData = parsedData.map(canonicalizeRow).filter(r => r.SKU && String(r.SKU) !== 'undefined' && r.Sales !== undefined);
+  if (cleanData.length === 0) {
+    document.getElementById('statusBar').classList.remove('show');
+    document.getElementById('runBtn').disabled = false;
+    alert('No valid rows found. Check your CSV columns match either: SKU, Product, Sales, Stock, ReorderPoint, LeadTimeDays, UnitCost or the notebook inventory export columns: sku, category, current_stock, weekly_forecast, reorder_point, lead_days, unit_price.');
+    return;
+  }
+
+  const dataStr = cleanData.map(r => {
+    let line = `SKU: ${r.SKU}, Product: ${r.Product}, Weekly sales avg: ${r.Sales}, Current stock: ${r.Stock}, Reorder point: ${r.ReorderPoint}, Lead time: ${r.LeadTimeDays} days, Unit cost: £${r.UnitCost}`;
+    if (r.ModelStatus)       line += `, Forecast model status: ${r.ModelStatus}`;
+    if (r.DaysToStockout)    line += `, Days to stockout: ${r.DaysToStockout}`;
+    if (r.SuggestedOrderQty) line += `, Model suggested order qty: ${r.SuggestedOrderQty}`;
+    return line;
+  }).join('\n');
+
+  const prompt = `You are an AI demand forecasting engine for a mid-market retailer.
+
+Today's date: ${today}
+Forecast window: ${weeks} weeks
+Safety stock buffer: ${Math.round(buffer * 100)}%
+Buyer: ${buyer}
+
+${dataFormat === 'inventory' ? 'Inventory data (all units):' : 'Sales data (all units):'}
+${dataStr}
+
+Analyse this inventory data and return a JSON object with exactly this structure:
+{
+  "summary": { "totalSKUs": number, "stockoutRisk": number, "overstockRisk": number, "reorderNow": number },
+  "alerts": [{ "sku": "SKU-XXX", "product": "name", "type": "stockout" or "overstock", "detail": "one sentence with specific numbers", "action": "specific recommended action" }],
+  "reasoningParagraphs": ["paragraph 1", "paragraph 2", "paragraph 3"],
+  "purchaseOrder": [{ "sku": "SKU-XXX", "product": "name", "currentStock": number, "weeklyAvgSales": number, "reorderQty": number, "unitCost": number, "totalCost": number, "urgency": "High" or "Medium", "rationale": "brief reason" }]
+}
+
+Rules:
+- If "Forecast model status" is present, trust it (Ridge regression + seasonality decomposition model).
+- If "Days to stockout" is present, use the exact figure in alert detail.
+- If "Model suggested order qty" is present, use it as the reorder quantity.
+- Only include SKUs with genuine stockout risk in purchaseOrder.
+- Reorder qty covers ${weeks} weeks demand + ${Math.round(buffer * 100)}% safety buffer minus current stock.
+- Keep every string on a single line. Do not use raw newline characters inside any string value.
+- You must call the deliver_analysis tool. Do not return raw text.`;
+
+  setStatus('Sending to Claude AI reasoning layer…');
+
+  try {
+    const response = await fetch('/api/analyse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        temperature: 0,
+        max_tokens: 4000,
+        tools: [{
+          name: 'deliver_analysis',
+          description: 'Return the final demand forecasting and purchase order analysis as structured data.',
+          input_schema: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              summary: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                  totalSKUs: { type: 'number' },
+                  stockoutRisk: { type: 'number' },
+                  overstockRisk: { type: 'number' },
+                  reorderNow: { type: 'number' }
+                },
+                required: ['totalSKUs', 'stockoutRisk', 'overstockRisk', 'reorderNow']
+              },
+              alerts: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: {
+                    sku: { type: 'string' },
+                    product: { type: 'string' },
+                    type: { type: 'string' },
+                    detail: { type: 'string' },
+                    action: { type: 'string' }
+                  },
+                  required: ['sku', 'product', 'type', 'detail', 'action']
+                }
+              },
+              reasoningParagraphs: {
+                type: 'array',
+                items: { type: 'string' }
+              },
+              purchaseOrder: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: {
+                    sku: { type: 'string' },
+                    product: { type: 'string' },
+                    currentStock: { type: 'number' },
+                    weeklyAvgSales: { type: 'number' },
+                    reorderQty: { type: 'number' },
+                    unitCost: { type: 'number' },
+                    totalCost: { type: 'number' },
+                    urgency: { type: 'string' },
+                    rationale: { type: 'string' }
+                  },
+                  required: ['sku', 'product', 'currentStock', 'weeklyAvgSales', 'reorderQty', 'unitCost', 'totalCost', 'urgency', 'rationale']
+                }
+              }
+            },
+            required: ['summary', 'alerts', 'reasoningParagraphs', 'purchaseOrder']
+          }
+        }],
+        tool_choice: { type: 'tool', name: 'deliver_analysis' },
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    setStatus('Generating alerts and purchase order…');
+    const data = await response.json();
+    if (!data.content) {
+      const reason = data.error?.message || data.type || JSON.stringify(data);
+      throw new Error('API error: ' + reason);
+    }
+    const toolBlock = data.content.find(b => b.type === 'tool_use' && b.name === 'deliver_analysis');
+    const result = toolBlock ? toolBlock.input : parseAIJson(data.content.map(b => b.text || '').join(''));
+
+    renderAIResults(result, poRef, today, buyer);
+  } catch (err) {
+    document.getElementById('statusBar').classList.remove('show');
+    document.getElementById('runBtn').disabled = false;
+    alert('Analysis failed.\n\n' + err.message);
+  }
+}
+
+// ── PO format: render notebook output directly ───────────────────────────────
+function renderPOData(data) {
+  const totalValue = data.reduce((s, r) => s + parseFloat(r.order_value || 0), 0);
+  const stores = [...new Set(data.map(r => r.store_id).filter(Boolean))];
+  const categories = [...new Set(data.map(r => r.category).filter(Boolean))];
+  const statusCounts = {};
+  data.forEach(r => { statusCounts[r.status_flag] = (statusCounts[r.status_flag] || 0) + 1; });
+  const firstRow = data[0] || {};
+
+  document.getElementById('metricsGrid').innerHTML = `
+    <div class="metric-card danger"><div class="metric-label">Stockout risk lines</div><div class="metric-value">${statusCounts['STOCKOUT RISK'] || 0}</div></div>
+    <div class="metric-card"><div class="metric-label">Total PO lines</div><div class="metric-value">${data.length}</div></div>
+    <div class="metric-card warning"><div class="metric-label">Total order value</div><div class="metric-value">£${totalValue.toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2})}</div></div>
+    <div class="metric-card success"><div class="metric-label">Categories</div><div class="metric-value">${categories.length}</div></div>
+  `;
+
+  // One alert card per distinct status_flag × buyer_notes combination
+  const alertGroups = {};
+  data.forEach(r => {
+    const key = `${r.status_flag}||${r.buyer_notes}`;
+    if (!alertGroups[key]) alertGroups[key] = { status: r.status_flag, notes: r.buyer_notes, skus: [] };
+    alertGroups[key].skus.push(r.sku);
+  });
+
+  document.getElementById('alertList').innerHTML = Object.values(alertGroups).map(g => `
+    <div class="alert-card">
+      <span class="alert-pill stockout">
+        <svg viewBox="0 0 12 12"><path d="M6 1L11 10H1L6 1Z"/></svg>
+        ${g.status}
+      </span>
+      <div class="alert-body">
+        <div class="alert-sku">${g.skus.length} SKU${g.skus.length !== 1 ? 's' : ''} flagged</div>
+        <div class="alert-detail">${g.skus.join(', ')}</div>
+        <span class="alert-action">${g.notes || ''}</span>
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('reasoningCard').innerHTML =
+    `<strong>AI-generated Purchase Order — Cleo Demand Forecasting Notebook</strong>\n\n` +
+    `This purchase order was produced by the Cleo AI demand forecasting model on <strong>${firstRow.po_date || 'today'}</strong>. ` +
+    `All ${data.length} lines are flagged <strong>${firstRow.status_flag || 'for action'}</strong> with ` +
+    `<strong>ai_recommended = Y</strong>. Required delivery by <strong>${firstRow.required_by || 'see table'}</strong>.\n\n` +
+    `Stores: <strong>${stores.join(', ')}</strong> · Categories: <strong>${categories.join(', ')}</strong> · ` +
+    `Total order value: <strong>£${totalValue.toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2})}</strong>.\n\n` +
+    `Review each line below. Tick the checkbox to approve individual lines, then click <strong>Approve Selected</strong> to confirm.`;
+
+  const poRows = data.map((r, i) => `
+    <tr id="po-row-${i}">
+      <td><div class="sku-name" style="font-family:monospace;font-size:12px">${r.sku}</div><div class="sku-id">${r.po_number}</div></td>
+      <td>${r.category}</td>
+      <td style="font-weight:600;text-align:right">${r.order_qty}</td>
+      <td style="text-align:right">£${parseFloat(r.unit_price || 0).toFixed(2)}</td>
+      <td style="font-weight:600;text-align:right">£${parseFloat(r.order_value || 0).toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
+      <td style="text-align:center">${r.lead_days}d</td>
+      <td>${r.required_by}</td>
+      <td><span class="urgency-badge urgency-high">${r.status_flag}</span></td>
+      <td style="font-size:12px;color:var(--text-muted);max-width:160px">${r.buyer_notes || ''}</td>
+      <td style="text-align:center"><input type="checkbox" class="approve-check" data-idx="${i}" style="accent-color:var(--brand);width:16px;height:16px;cursor:pointer" onchange="onCheckChange()" /></td>
+    </tr>
+  `).join('');
+
+  document.getElementById('poCard').innerHTML = `
+    <div class="po-header">
+      <div class="po-header-left">
+        <div class="po-title">Purchase Order Review</div>
+        <div class="po-sub">Cleo AI Notebook · ${firstRow.po_date || ''} · Store: ${stores.join(', ')}</div>
+      </div>
+      <span class="po-ref">${(firstRow.po_number || '').replace(/-\d{4}$/, '') || 'PO series'}</span>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="po-table">
+        <thead>
+          <tr>
+            <th>SKU / PO #</th>
+            <th>Category</th>
+            <th style="text-align:right">Order Qty</th>
+            <th style="text-align:right">Unit Price</th>
+            <th style="text-align:right">Order Value</th>
+            <th style="text-align:center">Lead Days</th>
+            <th>Required By</th>
+            <th>Status</th>
+            <th>Buyer Notes</th>
+            <th style="text-align:center">Approve</th>
+          </tr>
+        </thead>
+        <tbody>${poRows}</tbody>
+      </table>
+    </div>
+    <div class="po-footer">
+      <span class="po-footer-note" id="poFooterNote">Total: <strong>£${totalValue.toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2})}</strong> · <span id="approvedCount">0</span> of ${data.length} lines approved</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="override-btn" onclick="selectAllPO(false)">Clear all</button>
+        <button class="override-btn" onclick="selectAllPO(true)">Select all</button>
+        <button class="approve-btn" id="approveSelectedBtn" onclick="approveSelectedPO()" disabled>Approve Selected</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('runBtn').disabled = false;
+  document.getElementById('results').classList.add('show');
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function onCheckChange() {
+  const checked = document.querySelectorAll('.approve-check:checked').length;
+  document.getElementById('approvedCount').textContent = checked;
+  document.getElementById('approveSelectedBtn').disabled = checked === 0;
+}
+
+function selectAllPO(state) {
+  document.querySelectorAll('.approve-check').forEach(cb => { cb.checked = state; });
+  onCheckChange();
+}
+
+let pendingApprovedRows = [];
+let lastPDFDoc = null;
+let lastPDFFilename = '';
+
+function approveSelectedPO() {
+  const selected = [...document.querySelectorAll('.approve-check:checked')];
+  if (selected.length === 0) return;
+
+  pendingApprovedRows = selected.map(cb => ({
+    ...parsedData[parseInt(cb.dataset.idx)],
+    buyer_approved: 'Y',
+    _rowIdx: parseInt(cb.dataset.idx)
+  }));
+
+  const totalValue = pendingApprovedRows.reduce((s, r) => s + parseFloat(r.order_value || 0), 0);
+
+  // Populate modal preview table
+  document.getElementById('previewTableBody').innerHTML = pendingApprovedRows.map(r => `
+    <tr>
+      <td>
+        <div style="font-family:monospace;font-size:11px;font-weight:600">${r.sku}</div>
+        <div style="font-size:10px;color:var(--text-muted)">${r.po_number}</div>
+      </td>
+      <td>${r.category}</td>
+      <td style="text-align:right;font-weight:600">${r.order_qty}</td>
+      <td style="text-align:right">£${parseFloat(r.unit_price || 0).toFixed(2)}</td>
+      <td style="text-align:right;font-weight:600">£${parseFloat(r.order_value || 0).toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
+      <td style="text-align:center">${r.lead_days}d</td>
+      <td>${r.required_by}</td>
+      <td><span class="urgency-badge urgency-high" style="font-size:10px">${r.status_flag}</span></td>
+    </tr>
+  `).join('');
+
+  document.getElementById('modalSub').textContent =
+    `${pendingApprovedRows.length} line${pendingApprovedRows.length !== 1 ? 's' : ''} selected for approval — review before confirming`;
+  document.getElementById('modalTotal').textContent =
+    `£${totalValue.toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2})}`;
+  document.getElementById('modalCount').textContent = pendingApprovedRows.length;
+
+  document.getElementById('approvalModal').style.display = 'flex';
+}
+
+function closeModal() {
+  document.getElementById('approvalModal').style.display = 'none';
+}
+
+function confirmAndDownloadPDF() {
+  closeModal();
+
+  const rows = pendingApprovedRows;
+  const totalValue = rows.reduce((s, r) => s + parseFloat(r.order_value || 0), 0);
+  const firstRow = rows[0] || {};
+  const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const approvedOn = new Date().toLocaleDateString('en-GB', { dateStyle: 'long' });
+  const storeId = (firstRow.store_id || 'STORE').replace(/[^A-Z0-9-]/gi, '');
+
+  // Build PDF
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+  // Branded header
+  doc.setFillColor(8, 80, 65);
+  doc.rect(0, 0, 297, 22, 'F');
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(255, 255, 255);
+  doc.text('Cleo AI — Approved Purchase Order', 14, 14);
+
+  // Sub-header info
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(60, 60, 60);
+  doc.text(`Store: ${firstRow.store_id || ''}`, 14, 32);
+  doc.text(`PO Date: ${firstRow.po_date || ''}`, 60, 32);
+  doc.text(`Required By: ${firstRow.required_by || ''}`, 110, 32);
+  doc.text(`Approved On: ${approvedOn}`, 180, 32);
+  doc.text(`Lines Approved: ${rows.length}`, 14, 38);
+  doc.text(`Total Order Value: £${totalValue.toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2})}`, 60, 38);
+  doc.text('Buyer Approved: Y  ·  AI Recommended: Y', 180, 38);
+
+  // Divider
+  doc.setDrawColor(200, 200, 200);
+  doc.line(14, 42, 283, 42);
+
+  // Table
+  doc.autoTable({
+    startY: 46,
+    head: [['PO Number', 'SKU', 'Category', 'Qty', 'Unit Price', 'Order Value', 'Lead Days', 'Required By', 'Status', 'Buyer Approved']],
+    body: rows.map(r => [
+      r.po_number,
+      r.sku,
+      r.category,
+      r.order_qty,
+      `£${parseFloat(r.unit_price || 0).toFixed(2)}`,
+      `£${parseFloat(r.order_value || 0).toFixed(2)}`,
+      `${r.lead_days}d`,
+      r.required_by,
+      r.status_flag,
+      r.buyer_approved
+    ]),
+    foot: [['', '', 'TOTAL', '', '', `£${totalValue.toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2})}`, '', '', '', '']],
+    styles: { fontSize: 8.5, cellPadding: 2.5, overflow: 'ellipsize' },
+    headStyles: { fillColor: [29, 158, 117], textColor: 255, fontStyle: 'bold', fontSize: 8 },
+    footStyles: { fillColor: [8, 80, 65], textColor: 255, fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [245, 244, 240] },
+    columnStyles: {
+      3: { halign: 'right' },
+      4: { halign: 'right' },
+      5: { halign: 'right', fontStyle: 'bold' },
+      6: { halign: 'center' },
+      9: { halign: 'center', textColor: [29, 158, 117], fontStyle: 'bold' }
+    },
+    didParseCell: (data) => {
+      // Highlight Lead Days column red when < 10 days
+      if (data.section === 'body' && data.column.index === 6) {
+        const days = parseInt(data.cell.raw);
+        if (!isNaN(days) && days < 10) {
+          data.cell.styles.textColor = [226, 75, 74];
+          data.cell.styles.fontStyle = 'bold';
+        }
+      }
+    }
+  });
+
+  // ── Signature section ────────────────────────────────────────────────────
+  const pageH = doc.internal.pageSize.height;
+  const pageW = doc.internal.pageSize.width;
+  let sigY = doc.lastAutoTable.finalY + 16;
+
+  // Push to new page if not enough room (need ~58mm)
+  if (sigY + 58 > pageH - 14) {
+    doc.addPage();
+    sigY = 22;
+  }
+
+  // Divider + section title
+  doc.setDrawColor(180, 178, 169);
+  doc.line(14, sigY - 5, pageW - 14, sigY - 5);
+
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(8, 80, 65);
+  doc.text('AUTHORISATION', 14, sigY + 1);
+
+  // Legend for red lead days
+  doc.setFontSize(7.5);
+  doc.setFont('helvetica', 'italic');
+  doc.setTextColor(226, 75, 74);
+  doc.text('* Lead days in red = fewer than 10 days — expedite immediately', pageW - 14, sigY + 1, { align: 'right' });
+
+  // Two-column signature blocks
+  const col1X = 14;
+  const col2X = pageW / 2 + 8;
+  const lineW  = pageW / 2 - 38;
+  const labelW = 24;
+
+  function drawSigBlock(x, topY, role) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(44, 44, 42);
+    doc.text(role, x, topY);
+
+    const fields = ['Signature', 'Print Name', 'Title', 'Date'];
+    fields.forEach((label, i) => {
+      const fy = topY + 9 + i * 10;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(95, 94, 90);
+      doc.text(`${label}:`, x, fy);
+      doc.setDrawColor(160, 160, 160);
+      doc.line(x + labelW, fy + 0.5, x + labelW + lineW, fy + 0.5);
+    });
+  }
+
+  drawSigBlock(col1X, sigY + 11, 'Buyer Sign-off');
+  drawSigBlock(col2X, sigY + 11, 'Procurement Manager Sign-off');
+
+  // Page 1 footer
+  doc.setFontSize(7.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(150, 150, 150);
+  doc.text('Generated by Cleo AI Demand Forecasting — Human-in-the-loop approval confirmed', 14, pageH - 8);
+  doc.text('Page 1', pageW - 14, pageH - 8, { align: 'right' });
+
+  // ── Weekly briefing chart pages ──────────────────────────────────────────
+  chartImages.forEach(({ name, dataUrl }, idx) => {
+    doc.addPage();
+    const cPageH = doc.internal.pageSize.height;
+    const cPageW = doc.internal.pageSize.width;
+
+    // Branded header
+    doc.setFillColor(8, 80, 65);
+    doc.rect(0, 0, cPageW, 18, 'F');
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(255, 255, 255);
+    const chartTitle = name.replace(/\.(png|jpg|jpeg)$/i, '').replace(/[_\-]/g, ' ');
+    doc.text(`Weekly Briefing — ${chartTitle}`, 14, 12);
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'normal');
+    doc.text(approvedOn, cPageW - 14, 12, { align: 'right' });
+
+    // Chart image — fill available space with 8mm margin
+    const imgMargin = 8;
+    const imgY = 24;
+    const imgW = cPageW - imgMargin * 2;
+    const imgH = cPageH - imgY - 14;
+    doc.addImage(dataUrl, 'PNG', imgMargin, imgY, imgW, imgH, undefined, 'FAST');
+
+    // Page footer
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(150, 150, 150);
+    doc.text('Cleo AI Demand Forecasting — Weekly Briefing', 14, cPageH - 8);
+    doc.text(`Page ${idx + 2}`, cPageW - 14, cPageH - 8, { align: 'right' });
+  });
+
+  const filename = `PO_APPROVED_${storeId}_${dateStr}.pdf`;
+  doc.save(filename);
+
+  lastPDFDoc = doc;
+  lastPDFFilename = filename;
+
+  // Highlight approved rows in the main table
+  rows.forEach(r => {
+    const row = document.getElementById(`po-row-${r._rowIdx}`);
+    if (row) row.style.background = 'var(--success-light)';
+  });
+
+  // Lock the approve button
+  const btn = document.getElementById('approveSelectedBtn');
+  btn.innerHTML = `<svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:white;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><path d="M20 6L9 17l-5-5"/></svg> ${rows.length} line${rows.length !== 1 ? 's' : ''} approved`;
+  btn.disabled = true;
+
+  showApprovalConfirmation(rows.length, filename, totalValue);
+}
+
+function showApprovalConfirmation(count, filename, totalValue) {
+  const existing = document.getElementById('approvalConfirmBanner');
+  if (existing) existing.remove();
+
+  const ts = new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+
+  const banner = document.createElement('div');
+  banner.id = 'approvalConfirmBanner';
+  banner.className = 'confirm-banner';
+  const chartNote = chartImages.length > 0
+    ? ` &nbsp;·&nbsp; ${chartImages.length} chart page${chartImages.length !== 1 ? 's' : ''} included`
+    : '';
+  const clearBtn = outputDirHandle
+    ? `<button class="clear-folder-btn" id="clearFolderBtn" onclick="clearOutputFolder()">
+        <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+        Clear output folder
+       </button>`
+    : '';
+
+  banner.innerHTML = `
+    <div class="confirm-icon">
+      <svg viewBox="0 0 24 24" style="width:22px;height:22px;stroke:var(--success);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><path d="M20 6L9 17l-5-5"/></svg>
+    </div>
+    <div style="flex:1">
+      <div class="confirm-title">Purchase order approved &amp; PDF downloaded</div>
+      <div class="confirm-detail">
+        <strong>${count} line${count !== 1 ? 's' : ''}</strong> confirmed by buyer &nbsp;·&nbsp;
+        Total value: <strong>£${totalValue.toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2})}</strong> &nbsp;·&nbsp;
+        <code>${filename}</code>${chartNote}
+      </div>
+      <div class="confirm-detail" style="margin-top:3px;color:var(--text-muted);font-size:12px">
+        ${ts} &nbsp;·&nbsp; buyer_approved = Y confirmed on all exported lines
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="confirm-download-btn" onclick="redownloadPDF()">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download PDF again
+        </button>
+        ${clearBtn}
+      </div>
+    </div>
+  `;
+
+  const poCard = document.getElementById('poCard');
+  poCard.parentNode.insertBefore(banner, poCard);
+  banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function redownloadPDF() {
+  if (lastPDFDoc) lastPDFDoc.save(lastPDFFilename);
+}
+
+async function clearOutputFolder() {
+  if (!outputDirHandle) return;
+  const btn = document.getElementById('clearFolderBtn');
+  if (!btn) return;
+  btn.disabled = true;
+  btn.innerHTML = `<svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:white;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M20 6L9 17l-5-5"/></svg> Clearing…`;
+  try {
+    const names = [];
+    for await (const [name] of outputDirHandle.entries()) names.push(name);
+    for (const name of names) await outputDirHandle.removeEntry(name, { recursive: true });
+    btn.innerHTML = `<svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:white;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M20 6L9 17l-5-5"/></svg> Output folder cleared`;
+    btn.style.background = 'var(--success)';
+    // Reset in-memory charts so a fresh load is needed next cycle
+    chartImages = [];
+    outputDirHandle = null;
+    document.getElementById('chartsBadge').classList.remove('show');
+  } catch (err) {
+    btn.disabled = false;
+    btn.innerHTML = 'Retry clear';
+    alert('Could not clear folder: ' + err.message);
+  }
+}
+
+// ── Legacy AI results renderer ───────────────────────────────────────────────
+function renderAIResults(r, poRef, today, buyer) {
+  document.getElementById('statusBar').classList.remove('show');
+  document.getElementById('runBtn').disabled = false;
+
+  const s = r.summary;
+  document.getElementById('metricsGrid').innerHTML = `
+    <div class="metric-card danger"><div class="metric-label">Stockout risk</div><div class="metric-value">${s.stockoutRisk} SKUs</div></div>
+    <div class="metric-card warning"><div class="metric-label">Overstock risk</div><div class="metric-value">${s.overstockRisk} SKUs</div></div>
+    <div class="metric-card success"><div class="metric-label">Reorder now</div><div class="metric-value">${s.reorderNow} lines</div></div>
+    <div class="metric-card"><div class="metric-label">Total SKUs reviewed</div><div class="metric-value">${s.totalSKUs}</div></div>
+  `;
+
+  document.getElementById('alertList').innerHTML = r.alerts.map(a => `
+    <div class="alert-card">
+      <span class="alert-pill ${a.type}">
+        <svg viewBox="0 0 12 12">${a.type === 'stockout' ? '<path d="M6 1L11 10H1L6 1Z"/>' : '<circle cx="6" cy="6" r="5"/>'}</svg>
+        ${a.type === 'stockout' ? 'STOCKOUT' : 'OVERSTOCK'}
+      </span>
+      <div class="alert-body">
+        <div class="alert-sku">${a.product} <span style="font-weight:400;color:var(--text-muted);font-size:11px;font-family:monospace">${a.sku}</span></div>
+        <div class="alert-detail">${a.detail}</div>
+        <span class="alert-action">${a.action}</span>
+      </div>
+    </div>
+  `).join('');
+
+  const reasoningParagraphs = Array.isArray(r.reasoningParagraphs)
+    ? r.reasoningParagraphs
+    : [r.reasoning || ''];
+  document.getElementById('reasoningCard').innerHTML = reasoningParagraphs
+    .filter(Boolean)
+    .map(p => `<p>${String(p).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')}</p>`)
+    .join('');
+
+  const poRows = r.purchaseOrder.map(p => `
+    <tr>
+      <td><div class="sku-name">${p.product}</div><div class="sku-id">${p.sku}</div></td>
+      <td>${p.currentStock}</td>
+      <td>${p.weeklyAvgSales}/wk</td>
+      <td style="font-weight:600">${p.reorderQty}</td>
+      <td>£${Number(p.unitCost).toFixed(2)}</td>
+      <td style="font-weight:600">£${Number(p.totalCost).toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
+      <td><span class="urgency-badge ${p.urgency === 'High' ? 'urgency-high' : 'urgency-medium'}">${p.urgency}</span></td>
+    </tr>
+  `).join('');
+
+  const totalCost = r.purchaseOrder.reduce((sum, p) => sum + Number(p.totalCost), 0);
+
+  document.getElementById('poCard').innerHTML = `
+    <div class="po-header">
+      <div class="po-header-left">
+        <div class="po-title">Draft Purchase Order</div>
+        <div class="po-sub">Generated by Cleo AI · ${today} · Buyer: ${buyer}</div>
+      </div>
+      <span class="po-ref">${poRef}</span>
+    </div>
+    <table class="po-table">
+      <thead>
+        <tr>
+          <th>Product</th><th>Stock</th><th>Avg sales</th><th>Order qty</th><th>Unit cost</th><th>Total</th><th>Urgency</th>
+        </tr>
+      </thead>
+      <tbody>${poRows}</tbody>
+    </table>
+    <div class="po-footer">
+      <span class="po-footer-note">Total order value: <strong>£${totalCost.toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2})}</strong> · Pending buyer approval</span>
+      <div>
+        <button class="override-btn" onclick="this.textContent='Overridden'">Override</button>
+        <button class="approve-btn" onclick="this.textContent='✓ Approved — sending to supplier'">Approve & send to supplier</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('results').classList.add('show');
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+</body>
+</html>
