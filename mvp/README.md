@@ -10,20 +10,40 @@ An AI-powered demand forecasting system that analyses retail inventory data and 
 
 ```text
 .
-├── cleo_demand_forecasting_agent.ipynb   # Main notebook — forecasting pipeline & PO generation
-├── demand_forecasting_poc.html           # Browser-based POC interface (Claude API via proxy)
-├── server.py                             # Python/Flask server — proxies /api/analyse → Anthropic
-├── server.js                             # Node/Express server — alternative to server.py
-├── reshape_kaggle_to_poc.py             # Prepares Kaggle retail dataset into POC CSV format
-├── data/
-│   ├── retail_sales.csv                 # Raw Kaggle retail sales dataset
-│   └── retail_sales_cleaned.csv        # Cleaned version used by the notebook
-├── outputs/                             # Generated outputs: PO CSVs + dashboard PNGs
-├── kaggle_poc_data.csv                  # POC input data (output of reshape_kaggle_to_poc.py)
-├── requirements.txt                     # Python dependencies (pip)
-├── environment.yml                      # Conda environment spec
-└── package.json                         # Node dependencies (Express)
+├── .env.example                          # API key template — copy to .env and fill in
+├── .gitignore
+├── environment.yml                       # Conda environment spec (repo root)
+├── server.js                             # Node/Express server at repo root (alternative entry point)
+├── strategic_plan.md                     # Business strategy and roadmap
+├── roi_risk_assessment.md                # ROI projections and risk register
+├── use_case_definition.md                # Problem statement and use-case scoping
+│
+├── compliance/
+│   ├── eu_ai_act_compliance.md           # EU AI Act risk classification & controls
+│   └── gdpr_documentation.md            # GDPR data-processing assessment
+│
+├── mvp/                                  # Main deliverable — AI forecasting agent
+│   ├── cleo_demand_forecasting_agent.ipynb  # Full pipeline: synthetic data → forecast → PO
+│   ├── demand_forecasting_poc.html       # Browser-based POC interface (Claude API via proxy)
+│   ├── server.py                         # Python/Flask server — proxies /api/analyse → Anthropic
+│   ├── server.js                         # Node/Express server — alternative to server.py
+│   ├── reshape_kaggle_to_poc.py          # Converts Kaggle retail dataset to POC CSV format
+│   ├── requirements.txt                  # Python dependencies (pip)
+│   ├── package.json                      # Node dependencies (Express)
+│   └── README.md                         # This file
+│
+├── outputs/                              # Auto-generated on each notebook run
+│   ├── 01_eda.png                        # Exploratory data analysis — seasonal patterns
+│   ├── 02_forecast_grid.png              # Forecast vs actuals per category
+│   ├── 03_dashboard.png                  # Weekly inventory health dashboard
+│   └── PO_STORE-01_<date>.csv           # Purchase order draft ready for buyer review
+│
+└── poc/
+    ├── kaggle_poc_data.csv               # POC input data (output of reshape_kaggle_to_poc.py)
+    └── poc_documentation.md              # POC design notes and findings
 ```
+
+> **Note:** All retail sales data is **synthetically generated** inside the notebook using configurable parameters (stores, SKUs, categories, date range). No external dataset download is required.
 
 ---
 
@@ -82,12 +102,13 @@ Open [http://localhost:3001/demand_forecasting_poc.html](http://localhost:3001/d
 jupyter lab
 ```
 
-Open `cleo_demand_forecasting_agent.ipynb`. The notebook:
+Open `mvp/cleo_demand_forecasting_agent.ipynb`. The notebook:
 
-1. Loads `data/retail_sales_cleaned.csv`
-2. Runs feature engineering and forecasting
-3. Calls the Claude agent to generate purchase orders
-4. Writes results to `outputs/PO_STORE-01_<date>.csv`
+1. Generates synthetic POS data (3 stores, 40 SKUs, 2 years) — no external file needed
+2. Trains per-SKU Ridge regression forecasting models
+3. Classifies inventory health (~⅓ stockout risk, ~⅓ overstock, ~⅓ clean)
+4. Calls the Claude agent to produce a weekly buyer brief
+5. Writes results to `outputs/PO_STORE-01_<date>.csv` and three dashboard PNGs
 
 If the kernel is not listed after environment creation:
 
