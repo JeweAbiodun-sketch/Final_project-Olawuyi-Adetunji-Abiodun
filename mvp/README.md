@@ -10,7 +10,6 @@ An AI-powered demand forecasting system that analyses retail inventory data and 
 
 ```text
 .
-├── .env.example                          # API key template — copy to .env and fill in
 ├── .gitignore
 ├── environment.yml                       # Conda environment spec (repo root)
 ├── server.js                             # Node/Express server at repo root (alternative entry point)
@@ -20,7 +19,7 @@ An AI-powered demand forecasting system that analyses retail inventory data and 
 │
 ├── compliance/
 │   ├── eu_ai_act_compliance.md           # EU AI Act risk classification & controls
-│   └── gdpr_documentation.md            # GDPR data-processing assessment
+│   └── gdpr_documentation.md             # GDPR data-processing assessment
 │
 ├── mvp/                                  # Main deliverable — AI forecasting agent
 │   ├── cleo_demand_forecasting_agent.ipynb  # Full pipeline: synthetic data → forecast → PO
